@@ -34,6 +34,9 @@ android {
         versionCode 105
         versionName "0.8.2.1"
         buildConfigField "String", "SAMP_UPDATE_CONFIG_URL", "\"${escapedSampUpdateConfigUrl}\""
+        def sampServerListUrl = (project.findProperty('sampServerListUrl') ?: System.getenv('SAMP_SERVER_LIST_URL') ?: '').toString()
+        def escapedSampServerListUrl = sampServerListUrl.replace('\\', '\\\\').replace('"', '\\"')
+        buildConfigField "String", "SAMP_SERVER_LIST_URL", "\"${escapedSampServerListUrl}\""
 
         multiDexEnabled true
 
