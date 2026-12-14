@@ -5,6 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: GTA-2.10
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -16,13 +18,22 @@ jobs:
           DIR=$(find . -type d -path '*jniLibs/arm64-v8a' | head -n1)
           DIR=${DIR:-app/src/main/jniLibs/arm64-v8a}
           mkdir -p "$DIR"
-          curl -fsSL "$URL" -o "$DIR/libGame.so"
-          head -c 4 "$DIR/libGame.so" | grep -q ELF
+          curl -fsSL "$URL" -o "$DIR/libGTASA.so"
+          head -c 4 "$DIR/libGTASA.so" | grep -q ELF
       - name: Build
         run: |
-          cd "$(dirname "$(find . -name gradlew | head -n1)")"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          S=$(find . -name 'settings.gradle*' | head -n1)
+          if [ -z "$S" ]; then echo "NO PROJECT"; find . -maxdepth 3 -not -path './.git*'; exit 1; fi
+          cd "$(dirname "$S")"
+          if [ -f gradlew ]; then
+            bash gradlew assembleDebug
+          else
+            V=$(grep -o 'gradle-[0-9.]*-' gradle/wrapper/gradle-wrapper.properties 2>/dev/null | cut -d- -f2)
+            V=${V:-8.7}
+            curl -fsSL "https://services.gradle.org/distributions/gradle-$V-bin.zip" -o /tmp/g.zip
+            unzip -q /tmp/g.zip -d /tmp
+            /tmp/gradle-$V/bin/gradle assembleDebug
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: apk
