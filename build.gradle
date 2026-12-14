@@ -2,8 +2,8 @@
 buildscript {
     repositories {
         google()
+        mavenCentral()
         jcenter()
-        maven { url 'https://artifacts.applovin.com/android' }
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:8.2.1'
