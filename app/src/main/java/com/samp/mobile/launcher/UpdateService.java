@@ -41,6 +41,8 @@ import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 @Obfuscate
 public class UpdateService extends Service {
 
@@ -212,6 +214,19 @@ public class UpdateService extends Service {
         }));
     }
 
+
+    private boolean isSafeManifestPath(String path) {
+        if (path == null || path.trim().isEmpty()) return false;
+        String normalized = path.replace('\\\\', '/');
+        if (normalized.startsWith("/") || normalized.endsWith("/")) return false;
+        String[] segments = normalized.split("/");
+        for (String segment : segments) {
+            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) return false;
+            if (segment.indexOf(':') >= 0) return false;
+        }
+        return true;
+    }
+
     public void getFilesInfo(String response) throws JSONException {
         new Thread(new Runnable() {
             @Override
@@ -275,8 +290,18 @@ public class UpdateService extends Service {
         JSONObject jsonObject = new JSONObject(Util.responseFiles);
         JSONArray jsonArray = jsonObject.getJSONArray("files");
         Log.d("x1y2z", "Length: " + jsonArray.length());
+        Set<String> manifestPaths = new HashSet<>();
         for(int i = 0; i<jsonArray.length(); i++) {
             FilesData fileData = new FilesData(jsonArray.getJSONObject(i).getString("name"), jsonArray.getJSONObject(i).getLong("size"), jsonArray.getJSONObject(i).getString("path"), jsonArray.getJSONObject(i).getString("url"));
+            if (!isSafeManifestPath(fileData.getPath())) {
+                throw new JSONException("Unsafe update file path: " + fileData.getPath());
+            }
+            if (fileData.getSize() < 0 || fileData.getUrl() == null || !fileData.getUrl().startsWith("https://")) {
+                throw new JSONException("Invalid file size or HTTPS URL for " + fileData.getPath());
+            }
+            if (!manifestPaths.add(fileData.getPath())) {
+                throw new JSONException("Duplicate update file path: " + fileData.getPath());
+            }
             if (!fileData.getName().equals("samp_log.txt") && !fileData.getName().equals("svlog.txt") && !fileData.getName().equals("gtasatelem.set")) {
                 if (!fileData.getName().equals("GTASAMP10.b") && !fileData.getName().equals(".htaccess")) {
                     if (!fileData.getName().equals("gta_sa.set")) {
@@ -293,13 +318,6 @@ public class UpdateService extends Service {
                                         continue;
                                 }
 
-                                if (fileData.getUrl() == null || !fileData.getUrl().startsWith("https://")) {
-                                    throw new JSONException("Invalid HTTPS download URL for " + fileData.getPath());
-                                }
-                                String normalizedPath = fileData.getPath().replace('\\', '/');
-                                if (normalizedPath.startsWith("/") || normalizedPath.contains("../") || normalizedPath.equals("..")) {
-                                    throw new JSONException("Invalid update file path: " + fileData.getPath());
-                                }
                                 mUpdateFiles.add(fileData.getPath());
                                 mUpdateFilesURL.add(fileData.getUrl());
                                 Log.d("x1y2z", "File name: " + fileData.getName());
@@ -399,7 +417,21 @@ public class UpdateService extends Service {
         while(intRef.element<arrayList.size()) {
             mDownloadingStatus = true;
 
-            File file = new File(getExternalFilesDir(null), String.valueOf(arrayList.get(intRef.element)));
+            File baseDirectory = getExternalFilesDir(null);
+            File file = new File(baseDirectory, String.valueOf(arrayList.get(intRef.element)));
+            try {
+                String basePath = baseDirectory.getCanonicalPath() + File.separator;
+                String targetPath = file.getCanonicalPath();
+                if (!targetPath.startsWith(basePath)) {
+                    Log.e("UpdateService", "Refusing update path outside game directory: " + file);
+                    mDownloadingStatus = false;
+                    return;
+                }
+            } catch (IOException pathError) {
+                Log.e("UpdateService", "Unable to validate update destination", pathError);
+                mDownloadingStatus = false;
+                return;
+            }
             File parentDirectory = file.getParentFile();
             if (parentDirectory != null) {
                 parentDirectory.mkdirs();
