@@ -75,12 +75,11 @@ public class SplashActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_splash);
 
-        if(!SignatureChecker.isSignatureValid(this, getPackageName()))
-        {
+        if(!SignatureChecker.isSignatureValid(this, getPackageName())) {
             ((TextView)findViewById(R.id.launcher_orig_text)).setText("Using not original launcher");
         }
-        else {
-            Config.currentContext = this;
+
+        Config.currentContext = this;
 
             prefs = getSharedPreferences("com.samp.mobile", MODE_PRIVATE);
 
@@ -151,8 +150,7 @@ public class SplashActivity extends AppCompatActivity {
             ConstraintLayout gpuLayout = findViewById(R.id.gpu);
             GLSurfaceView mGlSurfaceView = new GLSurfaceView(this);
             mGlSurfaceView.setRenderer(mGlRenderer);
-            gpuLayout.addView(mGlSurfaceView);
-        }
+        gpuLayout.addView(mGlSurfaceView);
     }
 
     public class IncomingHandler extends Handler {
