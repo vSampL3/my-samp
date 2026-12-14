@@ -27,8 +27,10 @@ jobs:
           test -n "$F"
           sed -i '/prdownloader/Id' "$F"
           git clone --depth 1 https://github.com/amitshekhariitbhu/PRDownloader /tmp/prd
+          SRC=$(find /tmp/prd -type d -path '*src/main/java/com/downloader' | head -n1)
+          test -n "$SRC"
           mkdir -p "$(dirname "$F")/src/main/java/com"
-          cp -r /tmp/prd/library/src/main/java/com/downloader "$(dirname "$F")/src/main/java/com/"
+          cp -r "$SRC" "$(dirname "$F")/src/main/java/com/"
       - name: Build
         run: |
           S=$(find . -name 'settings.gradle*' | head -n1)
