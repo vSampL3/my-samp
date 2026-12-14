@@ -140,36 +140,39 @@ public class UpdateService extends Service {
         Volley.newRequestQueue(getApplicationContext()).add(new StringRequest("https://samp-mobile.shop/client_config.json", new Response.Listener<String>() {
             @Override
             public void onResponse(String response) {
-                try {
-                    mUpdateFiles = new ArrayList<>();
-                    mUpdateFilesName = new ArrayList<>();
-                    mUpdateFilesSize = new ArrayList<>();
+                // Volley callbacks run on the main thread. Process the update list in background.
+                new Thread(() -> {
+                    try {
+                        mUpdateFiles = new ArrayList<>();
+                        mUpdateFilesName = new ArrayList<>();
+                        mUpdateFilesSize = new ArrayList<>();
+                        mUpdateGameDataSize = 0;
+                        mUpdateGameDataSizeUpdated = 0;
+                        Util.responseFiles = "";
+                        Util.responseFilesInt = 0;
 
-                    JSONObject jSONObject = new JSONObject(response).getJSONObject("client_config");
-                    mUpdateVersion = jSONObject.getInt("version_code");
-                    mUpdateGameURL = jSONObject.getString("url_launcher");
+                        JSONObject jSONObject = new JSONObject(response).getJSONObject("client_config");
+                        mUpdateVersion = jSONObject.getInt("version_code");
+                        mUpdateGameURL = jSONObject.getString("url_launcher");
+                        String filesUrl = jSONObject.getString("url_cache_files");
 
-                    String string = jSONObject.getString("url_cache_files");
+                        getFilesInfo(filesUrl);
 
-                    getFilesInfo(string);
-
-                    if (!isGameUpdateExists()) {
-                        if (mUpdateFiles.isEmpty()) {
-                            mGameStatus = UpdateActivity.GameStatus.Updated;
+                        if (!isGameUpdateExists()) {
+                            mGameStatus = mUpdateFiles.isEmpty()
+                                    ? UpdateActivity.GameStatus.Updated
+                                    : UpdateActivity.GameStatus.UpdateRequired;
+                        } else {
+                            mGameStatus = UpdateActivity.GameStatus.GameUpdateRequired;
                         }
-                        else {
-                            mGameStatus = UpdateActivity.GameStatus.UpdateRequired;
-                        }
+                        setUpdateStatus(UpdateActivity.UpdateStatus.Undefined);
+                    } catch (Exception e) {
+                        Log.e("x1y2z", "Failed to process update information", e);
+                        mGameStatus = UpdateActivity.GameStatus.Unknown;
+                        setUpdateStatus(UpdateActivity.UpdateStatus.Undefined);
+                        sendGameStatus();
                     }
-                    else {
-                        mGameStatus = UpdateActivity.GameStatus.GameUpdateRequired;
-                    }
-
-                    setUpdateStatus(UpdateActivity.UpdateStatus.Undefined);
-
-                } catch (JSONException e) {
-                    e.printStackTrace();
-                }
+                }, "UpdateInfoParser").start();
             }
         }, new Response.ErrorListener() {
             @Override
@@ -202,6 +205,8 @@ public class UpdateService extends Service {
                 try {
                     URL url = new URL(response);
                     connection = (HttpURLConnection) url.openConnection();
+                    connection.setConnectTimeout(15000);
+                    connection.setReadTimeout(15000);
                     connection.connect();
 
 
@@ -230,20 +235,22 @@ public class UpdateService extends Service {
                 }
             }
         }).start();
-        int i5;
-        while (true) {
-            i5 = Util.responseFilesInt;
-            if (i5 != 0) {
-                break;
-            }
+        long deadline = System.currentTimeMillis() + 30000;
+        while (Util.responseFilesInt == 0 && System.currentTimeMillis() < deadline) {
             try {
                 Thread.sleep(30);
             } catch (InterruptedException e) {
-                e.printStackTrace();
+                Thread.currentThread().interrupt();
+                Util.responseFilesInt = 2;
+                break;
             }
         }
 
-        if(i5 == 2) return;
+        if (Util.responseFilesInt == 0) {
+            Log.e("x1y2z", "Timed out while reading update file list");
+            Util.responseFilesInt = 2;
+        }
+        if (Util.responseFilesInt == 2) return;
 
         Log.d("x1y2z", "Info: " + Util.responseFiles);
         JSONObject jsonObject = new JSONObject(Util.responseFiles);
@@ -524,14 +531,28 @@ public class UpdateService extends Service {
     }
 
     public boolean isGameUpdateExists() {
-        PackageInfo packageInfo = null;
         try {
-            packageInfo = getPackageManager().getPackageInfo("com.samp.mobile", PackageManager.GET_ACTIVITIES);
+            PackageInfo packageInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+            int installedVersion = packageInfo.versionCode;
+            Log.d("x1y2z", "isGameUpdateExists -> currentVersion " + installedVersion
+                    + " | mUpdateVersion " + this.mUpdateVersion);
+            return installedVersion != this.mUpdateVersion;
         } catch (PackageManager.NameNotFoundException e) {
-            e.printStackTrace();
+            Log.e("x1y2z", "Unable to read installed launcher version", e);
+            return false;
         }
-        Log.d("x1y2z", "isGameUpdateExists -> currentVersion " + packageInfo.versionCode + " | mUpdateVersion " + this.mUpdateVersion);
-        return packageInfo.versionCode == this.mUpdateVersion ? false:true;
+    }
+
+    private void sendGameStatus() {
+        if (mActivityMessenger == null) return;
+        Message message = Message.obtain(mInHandler, 5);
+        message.getData().putString("status", mGameStatus.name());
+        message.replyTo = mMessenger;
+        try {
+            mActivityMessenger.send(message);
+        } catch (RemoteException e) {
+            Log.e("x1y2z", "Unable to report game status", e);
+        }
     }
 
     private void sendLoadingScreen(boolean unpacking, String filename, long current, long total) {
