@@ -34,17 +34,19 @@ jobs:
           mkdir -p "$(dirname "$F")/src/main/java/com"
           cp -r "$SRC" "$(dirname "$F")/src/main/java/com/"
       - name: Build
+        env:
+          SAMP_UPDATE_CONFIG_URL: ${{ secrets.SAMP_UPDATE_CONFIG_URL }}
         run: |
           S=$(find . -name 'settings.gradle*' | head -n1)
           cd "$(dirname "$S")"
           if [ -f gradlew ]; then
-            bash gradlew assembleDebug
+            bash gradlew assembleDebug -PsampUpdateConfigUrl="$SAMP_UPDATE_CONFIG_URL"
           else
             V=$(grep -o 'gradle-[0-9.]*-' gradle/wrapper/gradle-wrapper.properties 2>/dev/null | cut -d- -f2)
             V=${V:-8.9}
             curl -fsSL "https://services.gradle.org/distributions/gradle-$V-bin.zip" -o /tmp/g.zip
             unzip -q /tmp/g.zip -d /tmp
-            /tmp/gradle-$V/bin/gradle assembleDebug
+            /tmp/gradle-$V/bin/gradle assembleDebug -PsampUpdateConfigUrl="$SAMP_UPDATE_CONFIG_URL"
           fi
       - uses: actions/upload-artifact@v4
         with:
