@@ -61,6 +61,7 @@ public class UpdateService extends Service {
     public ArrayList<String> mUpdateFiles;
     public ArrayList<String> mUpdateFilesName;
     public ArrayList<Long> mUpdateFilesSize;
+    public ArrayList<String> mUpdateFilesURL;
 
     public int mGpuType = 0;
 
@@ -162,6 +163,7 @@ public class UpdateService extends Service {
                         mUpdateFiles = new ArrayList<>();
                         mUpdateFilesName = new ArrayList<>();
                         mUpdateFilesSize = new ArrayList<>();
+                        mUpdateFilesURL = new ArrayList<>();
                         mUpdateGameDataSize = 0;
                         mUpdateGameDataSizeUpdated = 0;
                         Util.responseFiles = "";
@@ -291,7 +293,15 @@ public class UpdateService extends Service {
                                         continue;
                                 }
 
+                                if (fileData.getUrl() == null || !fileData.getUrl().startsWith("https://")) {
+                                    throw new JSONException("Invalid HTTPS download URL for " + fileData.getPath());
+                                }
+                                String normalizedPath = fileData.getPath().replace('\\', '/');
+                                if (normalizedPath.startsWith("/") || normalizedPath.contains("../") || normalizedPath.equals("..")) {
+                                    throw new JSONException("Invalid update file path: " + fileData.getPath());
+                                }
                                 mUpdateFiles.add(fileData.getPath());
+                                mUpdateFilesURL.add(fileData.getUrl());
                                 Log.d("x1y2z", "File name: " + fileData.getName());
                                 mUpdateFilesName.add(fileData.getName());
                                 Log.d("x1y2z", "File path: " + fileData.getPath());
@@ -377,9 +387,11 @@ public class UpdateService extends Service {
         ArrayList arrayList = new ArrayList(mUpdateFiles);
         ArrayList arrayList1 = new ArrayList(mUpdateFilesName);
         ArrayList arrayList2 = new ArrayList(mUpdateFilesSize);
+        ArrayList arrayList3 = new ArrayList(mUpdateFilesURL);
         mUpdateFiles.clear();
         mUpdateFilesName.clear();
         mUpdateFilesSize.clear();
+        mUpdateFilesURL.clear();
         Ref.IntRef intRef = new Ref.IntRef();
         intRef.element = 0;
         Ref.LongRef longRef1 = new Ref.LongRef();
@@ -387,12 +399,11 @@ public class UpdateService extends Service {
         while(intRef.element<arrayList.size()) {
             mDownloadingStatus = true;
 
-            String string = getExternalFilesDir(null) + "/" + arrayList.get(intRef.element);
-
-            //Log.d("x1y2z", "Update file path: " + string.replace((CharSequence) arrayList1.get(intRef.element), "") + ", Name:" + arrayList1.get(intRef.element));
-
-            File file = new File(getExternalFilesDir(null), string);
-            file.getParentFile().mkdirs();
+            File file = new File(getExternalFilesDir(null), String.valueOf(arrayList.get(intRef.element)));
+            File parentDirectory = file.getParentFile();
+            if (parentDirectory != null) {
+                parentDirectory.mkdirs();
+            }
             if (file.exists()) {
                 file.delete();
             }
@@ -403,7 +414,7 @@ public class UpdateService extends Service {
             Log.d("x1y2z", "startDataUpdating " + mUpdateGameDataSize + " " + mUpdateGameDataSizeUpdated);
 
             mDownloadingStatus = true;
-            PRDownloader.download("https://samp-mobile.shop/files/" + arrayList.get(intRef.element), string.replace(arrayList1.get(intRef.element).toString(), ""), String.valueOf(arrayList1.get(intRef.element))).build().setOnStartOrResumeListener(null).setOnPauseListener(null).setOnCancelListener(null).setOnProgressListener(new OnProgressListener() {
+            PRDownloader.download(String.valueOf(arrayList3.get(intRef.element)), parentDirectory.getAbsolutePath(), file.getName()).build().setOnStartOrResumeListener(null).setOnPauseListener(null).setOnCancelListener(null).setOnProgressListener(new OnProgressListener() {
                 @Override
                 public void onProgress(Progress progress) {
                     mDownloadingStatus = true;
@@ -413,7 +424,7 @@ public class UpdateService extends Service {
                         obtain.getData().putString("status", UpdateActivity.UpdateStatus.DownloadGameData.name());
                         obtain.getData().putBoolean("withProgress", true);
                         obtain.getData().putLong("current", longRef1.element+progress.currentBytes);
-                        obtain.getData().putLong("total", mUpdateGameDataSize/2);
+                        obtain.getData().putLong("total", mUpdateGameDataSize);
                         obtain.getData().putString("filename", (String)arrayList1.get(intRef.element));
                         obtain.getData().putLong("totalfiles", arrayList.size());
                         obtain.getData().putLong("currentfile", intRef.element);
