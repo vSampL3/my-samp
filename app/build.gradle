@@ -5,6 +5,9 @@ plugins {
 }
 
 android {
+    def sampUpdateConfigUrl = (project.findProperty('sampUpdateConfigUrl') ?: System.getenv('SAMP_UPDATE_CONFIG_URL') ?: '').toString()
+    def escapedSampUpdateConfigUrl = sampUpdateConfigUrl.replace('\\', '\\\\').replace('"', '\\"')
+
     signingConfigs {
         release {
             def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -30,6 +33,7 @@ android {
         targetSdk 34
         versionCode 105
         versionName "0.8.2.1"
+        buildConfigField "String", "SAMP_UPDATE_CONFIG_URL", "\"${escapedSampUpdateConfigUrl}\""
 
         multiDexEnabled true
 
@@ -90,6 +94,7 @@ android {
     }
     buildFeatures {
         prefab true
+        buildConfig true
     }
 }
 
