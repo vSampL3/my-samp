@@ -112,8 +112,13 @@ public class UpdateActivity extends AppCompatActivity{
                     ((TextView) findViewById(R.id.fileCount)).setText(msg.getData().getLong("currentfile") + "/" + msg.getData().getLong("totalfiles"));
                     ProgressBar progressBar = (ProgressBar) UpdateActivity.this.findViewById(R.id.download_progress);
                     progressBar.setIndeterminate(false);
-                    progressBar.setMax((int) (j)/1048576);
-                    progressBar.setProgress((int) (j2)/1048576);
+                    int totalMb = (int) Math.max(1L, j / 1048576L);
+                    int currentMb = (int) Math.min(totalMb, j2 / 1048576L);
+                    progressBar.setMax(totalMb);
+                    progressBar.setProgress(currentMb);
+                    int percent = j > 0 ? (int) Math.min(100L, (j2 * 100L) / j) : 0;
+                    ((TextView) findViewById(R.id.fileProgressPercent)).setText(percent + "%");
+                    ((TextView) findViewById(R.id.fileCount)).setText("1/1");
                 }else if (!mIsStartingUpdate) {
                     Message obtain2 = Message.obtain((Handler) null, 1);
                     obtain2.replyTo = UpdateActivity.this.mMessenger;
@@ -141,6 +146,12 @@ public class UpdateActivity extends AppCompatActivity{
                         startActivity(intent);
                         finish();
                     } else {
+                        ((TextView) findViewById(R.id.installation_text)).setText("Preparing installer...");
+                        ((TextView) findViewById(R.id.fileProgressPercent)).setText("100%");
+                        ProgressBar progressBar = findViewById(R.id.download_progress);
+                        progressBar.setIndeterminate(false);
+                        progressBar.setMax(100);
+                        progressBar.setProgress(100);
                         requestInstallGame();
                     }
                 }
