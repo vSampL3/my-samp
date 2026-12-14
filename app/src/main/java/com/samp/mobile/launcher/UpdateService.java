@@ -410,6 +410,7 @@ public class UpdateService extends Service {
         mUpdateFilesName.clear();
         mUpdateFilesSize.clear();
         mUpdateFilesURL.clear();
+        final boolean[] downloadFailed = new boolean[]{false};
         Ref.IntRef intRef = new Ref.IntRef();
         intRef.element = 0;
         Ref.LongRef longRef1 = new Ref.LongRef();
@@ -425,12 +426,14 @@ public class UpdateService extends Service {
                 if (!targetPath.startsWith(basePath)) {
                     Log.e("UpdateService", "Refusing update path outside game directory: " + file);
                     mDownloadingStatus = false;
-                    return;
+                    downloadFailed[0] = true;
+                    break;
                 }
             } catch (IOException pathError) {
                 Log.e("UpdateService", "Unable to validate update destination", pathError);
                 mDownloadingStatus = false;
-                return;
+                downloadFailed[0] = true;
+                break;
             }
             File parentDirectory = file.getParentFile();
             if (parentDirectory != null) {
@@ -481,8 +484,8 @@ public class UpdateService extends Service {
                 @Override
                 public void onError(Error error) {
                     mDownloadingStatus = false;
-                    mUpdateFiles.add(String.valueOf(arrayList.get(intRef.element)));
-                    Log.d("x1y2z", "error downloadgamedata");
+                    downloadFailed[0] = true;
+                    Log.e("UpdateService", "Game data download failed: " + arrayList.get(intRef.element) + " - " + error.toString());
                 }
             });
 
@@ -503,7 +506,7 @@ public class UpdateService extends Service {
 
         Log.d("UpdateService", "updateGameData()");
         Message obtain = Message.obtain(this.mInHandler, 1);
-        obtain.getData().putBoolean("status", true);
+        obtain.getData().putBoolean("status", !downloadFailed[0]);
         obtain.replyTo = mMessenger;
         if (mActivityMessenger != null) {
             try {
