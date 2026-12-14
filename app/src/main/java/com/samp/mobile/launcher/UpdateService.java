@@ -170,7 +170,6 @@ public class UpdateService extends Service {
                         Log.e("x1y2z", "Failed to process update information", e);
                         mGameStatus = UpdateActivity.GameStatus.Unknown;
                         setUpdateStatus(UpdateActivity.UpdateStatus.Undefined);
-                        sendGameStatus();
                     }
                 }, "UpdateInfoParser").start();
             }
@@ -250,7 +249,9 @@ public class UpdateService extends Service {
             Log.e("x1y2z", "Timed out while reading update file list");
             Util.responseFilesInt = 2;
         }
-        if (Util.responseFilesInt == 2) return;
+        if (Util.responseFilesInt == 2) {
+            throw new JSONException("Unable to download update file list");
+        }
 
         Log.d("x1y2z", "Info: " + Util.responseFiles);
         JSONObject jsonObject = new JSONObject(Util.responseFiles);
