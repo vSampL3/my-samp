@@ -44,7 +44,8 @@ import javax.microedition.khronos.opengles.GL10;
 @Obfuscate
 public class SplashActivity extends AppCompatActivity {
 
-    private final String[] permissions = {"android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.RECORD_AUDIO"};
+    private final String[] permissions = {Manifest.permission.RECORD_AUDIO};
+    private boolean mPermissionRequestInProgress;
 
     public int mGpuType;
 
@@ -128,11 +129,10 @@ public class SplashActivity extends AppCompatActivity {
                     Log.e("x1y2z", "GPU type: " + egputype.name());
 
                     if (isPermissionsGranted()) {
-                        mIsBind = bindService(new Intent(SplashActivity.this, UpdateService.class), mConnection, Context.BIND_AUTO_CREATE);
-                    } else {
-                        ActivityCompat.requestPermissions(SplashActivity.this,
-                                permissions,
-                                1);
+                        bindUpdateService();
+                    } else if (!mPermissionRequestInProgress) {
+                        mPermissionRequestInProgress = true;
+                        ActivityCompat.requestPermissions(SplashActivity.this, permissions, 1);
                     }
                 }
 
@@ -242,18 +242,20 @@ public class SplashActivity extends AppCompatActivity {
         }
     }
 
-    public boolean isPermissionsGranted()
-    {
-        int size = permissions.length;
+    public boolean isPermissionsGranted() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
+    }
 
-        for (int i = 0; i < size; i++) {
-            if (ContextCompat.checkSelfPermission(this, permissions[i])
-                    == PackageManager.PERMISSION_GRANTED) {
-                return true;
+    private void bindUpdateService() {
+        if (!mIsBind && mService == null) {
+            mIsBind = bindService(new Intent(this, UpdateService.class),
+                    mConnection, Context.BIND_AUTO_CREATE);
+            if (!mIsBind) {
+                Log.e("x1y2z", "Unable to bind UpdateService");
+                Toast.makeText(this, "Unable to start update service.", Toast.LENGTH_LONG).show();
             }
         }
-
-        return false;
     }
 
     @Override
@@ -262,11 +264,12 @@ public class SplashActivity extends AppCompatActivity {
         if (requestCode != 1) {
             return;
         }
-        if (grantResults.length <= 0 || grantResults[0] != 0) {
-            Toast.makeText(this, "Permissions not granted!", Toast.LENGTH_LONG).show();
-        } else {
-            mIsBind = bindService(new Intent(this, UpdateService.class), mConnection, Context.BIND_AUTO_CREATE);
+        mPermissionRequestInProgress = false;
+        if (grantResults.length == 0 || grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Microphone permission not granted. Voice chat will be unavailable.", Toast.LENGTH_LONG).show();
         }
+        // The launcher and update checker must still start when microphone access is denied.
+        bindUpdateService();
 
     }
 
