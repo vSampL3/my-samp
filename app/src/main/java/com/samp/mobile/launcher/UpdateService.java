@@ -217,7 +217,7 @@ public class UpdateService extends Service {
 
     private boolean isSafeManifestPath(String path) {
         if (path == null || path.trim().isEmpty()) return false;
-        String normalized = path.replace('\\\\', '/');
+        String normalized = path.replace('\\', '/');
         if (normalized.startsWith("/") || normalized.endsWith("/")) return false;
         String[] segments = normalized.split("/");
         for (String segment : segments) {
