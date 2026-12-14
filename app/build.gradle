@@ -6,12 +6,6 @@ plugins {
 
 android {
     signingConfigs {
-        debug {
-            storeFile file("../../keys/new.jks")
-            storePassword "123123"
-            keyAlias "key0"
-            keyPassword "123123"
-        }
         release {
             storeFile file("../../keys/new.jks")
             storePassword "123123"
@@ -63,7 +57,6 @@ android {
             minifyEnabled false
 
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.release
         }
         release {
             firebaseCrashlytics {
