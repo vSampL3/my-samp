@@ -20,16 +20,24 @@ jobs:
           mkdir -p "$DIR"
           curl -fsSL "$URL" -o "$DIR/libGTASA.so"
           head -c 4 "$DIR/libGTASA.so" | grep -q ELF
+      - name: Fix dependencies
+        run: |
+          find . -name '*.gradle*' -type f -exec sed -i 's#https\?://mint\.splunk\.com/gradle/\?#https://jitpack.io#g' {} +
+          F=$(grep -rli --include='*.gradle*' 'prdownloader' . | head -n1)
+          test -n "$F"
+          sed -i '/prdownloader/Id' "$F"
+          git clone --depth 1 https://github.com/amitshekhariitbhu/PRDownloader /tmp/prd
+          mkdir -p "$(dirname "$F")/src/main/java/com"
+          cp -r /tmp/prd/library/src/main/java/com/downloader "$(dirname "$F")/src/main/java/com/"
       - name: Build
         run: |
           S=$(find . -name 'settings.gradle*' | head -n1)
-          if [ -z "$S" ]; then echo "NO PROJECT"; find . -maxdepth 3 -not -path './.git*'; exit 1; fi
           cd "$(dirname "$S")"
           if [ -f gradlew ]; then
             bash gradlew assembleDebug
           else
             V=$(grep -o 'gradle-[0-9.]*-' gradle/wrapper/gradle-wrapper.properties 2>/dev/null | cut -d- -f2)
-            V=${V:-8.7}
+            V=${V:-8.9}
             curl -fsSL "https://services.gradle.org/distributions/gradle-$V-bin.zip" -o /tmp/g.zip
             unzip -q /tmp/g.zip -d /tmp
             /tmp/gradle-$V/bin/gradle assembleDebug
