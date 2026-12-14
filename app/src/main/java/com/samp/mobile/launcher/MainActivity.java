@@ -34,6 +34,7 @@ import com.android.volley.toolbox.Volley;
 import com.google.android.material.tabs.TabLayout;
 import com.joom.paranoid.Obfuscate;
 import com.samp.mobile.R;
+import com.samp.mobile.BuildConfig;
 import com.samp.mobile.launcher.adapters.FavouriteServerAdapter;
 import com.samp.mobile.launcher.adapters.ServerAdapter;
 import com.samp.mobile.launcher.config.Config;
@@ -161,64 +162,62 @@ public class MainActivity extends AppCompatActivity {
 
     public boolean getServersInfo()
     {
-        final boolean[] z = {false};
-        Volley.newRequestQueue(getApplicationContext()).add(new StringRequest("https://samp-mobile.shop/hosted.json", new Response.Listener<String>() {
+        final String serverListUrl = BuildConfig.SAMP_SERVER_LIST_URL;
+        if (serverListUrl == null || serverListUrl.trim().isEmpty()
+                || !serverListUrl.startsWith("https://")) {
+            Log.i("MainActivity", "Project server directory is not configured.");
+            return false;
+        }
 
+        Volley.newRequestQueue(getApplicationContext()).add(new StringRequest(serverListUrl, new Response.Listener<String>() {
             @Override
             public void onResponse(String response) {
                 try {
-                    JSONObject jsonObject  = new JSONObject(new String(response.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8));
+                    JSONObject jsonObject = new JSONObject(new String(response.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8));
                     JSONArray jsonArray = jsonObject.getJSONArray("query");
-                    for(int i = 0; i<jsonArray.length(); i++) {
-                        JSONObject jSONObject = jsonArray.getJSONObject(i);
-                        SAMPServerInfo sAMPServerInfo = new SAMPServerInfo();
-                        sAMPServerInfo.setId(jSONObject.getInt("number"));
-                        sAMPServerInfo.setServerName(jSONObject.getString("name"));
-                        sAMPServerInfo.setAddress(jSONObject.getString("ip"));
-                        sAMPServerInfo.setPort(jSONObject.getInt("port"));
-                        sAMPServerInfo.setCurrentPlayerCount(jSONObject.getInt("online"));
-                        sAMPServerInfo.setMaxPlayerCount(jSONObject.getInt("maxplayers"));
-                        sAMPServerInfo.setHasPassword(jSONObject.getBoolean("password"));
-                        sAMPServerInfo.setServerStatus(SAMPServerInfo.Status.ONLINE);
-                        sAMPServerInfo.setPing(12);
-                        getServerList().add(sAMPServerInfo);
+                    getServerList().clear();
+                    for (int i = 0; i < jsonArray.length(); i++) {
+                        JSONObject item = jsonArray.getJSONObject(i);
+                        SAMPServerInfo serverInfo = new SAMPServerInfo();
+                        serverInfo.setId(item.getInt("number"));
+                        serverInfo.setServerName(item.getString("name"));
+                        serverInfo.setAddress(item.getString("ip"));
+                        serverInfo.setPort(item.getInt("port"));
+                        serverInfo.setCurrentPlayerCount(item.getInt("online"));
+                        serverInfo.setMaxPlayerCount(item.getInt("maxplayers"));
+                        serverInfo.setHasPassword(item.getBoolean("password"));
+                        serverInfo.setServerStatus(SAMPServerInfo.Status.ONLINE);
+                        serverInfo.setPing(12);
+                        getServerList().add(serverInfo);
                     }
+                    refreshServerDirectory();
                 } catch (JSONException e) {
-                    throw new RuntimeException(e);
+                    Log.e("MainActivity", "Invalid project server directory JSON", e);
                 }
-
-                for (Fragment fragment : getSupportFragmentManager().getFragments()) {
-                    if (fragment instanceof ServersFragment) {
-                        while (!fragment.isAdded()) {
-                            try {
-                                Thread.sleep(1000);
-                            } catch (InterruptedException e) {
-                                e.printStackTrace();
-                            }
-                        }
-                        if(fragment.isAdded()) {
-                            for (Fragment fragment2 : fragment.getChildFragmentManager().getFragments()) {
-                                if ((fragment2 instanceof ServerPagesItemFragment) && ((ServerPagesItemFragment) fragment2).getPage() == 1 && fragment2.getView() != null) {
-                                    Log.d("AXL", "getserverslist");
-                                    ((RecyclerView.Adapter) Objects.requireNonNull(((RecyclerView) ((View) fragment2.requireView()).findViewById(R.id.server_recycler)).getAdapter())).notifyDataSetChanged();
-                                }
-                            }
-                        }
-                    }
-                }
-
-                z[0] = true;
             }
-        }, new Response.ErrorListener() {
+
             @Override
             public void onErrorResponse(VolleyError error) {
-                Log.d("x1y2z", "error " + error.toString());
-                getServersInfo();
-                z[0] = false;
+                Log.e("MainActivity", "Unable to load project server directory", error);
             }
         }));
+        return true;
+    }
 
-        return z[0];
+    private void refreshServerDirectory() {
+        for (Fragment fragment : getSupportFragmentManager().getFragments()) {
+            if (!(fragment instanceof ServersFragment) || !fragment.isAdded()) continue;
+            for (Fragment child : fragment.getChildFragmentManager().getFragments()) {
+                if (child instanceof ServerPagesItemFragment
+                        && ((ServerPagesItemFragment) child).getPage() == 1
+                        && child.getView() != null) {
+                    RecyclerView recycler = child.requireView().findViewById(R.id.server_recycler);
+                    if (recycler != null && recycler.getAdapter() != null) {
+                        recycler.getAdapter().notifyDataSetChanged();
+                    }
+                }
+            }
+        }
     }
 
     public void getFavoriteServersInfo()
