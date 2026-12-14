@@ -157,6 +157,13 @@ public class UpdateActivity extends AppCompatActivity{
                 }
             }
             else if (msg.what == 1) {
+                if (!msg.getData().getBoolean("status", false)) {
+                    Log.e("UpdateActivity", "Game data update failed; refusing to continue as if successful.");
+                    ((TextView)findViewById(R.id.installation_text)).setText("Download failed. Please check your connection and try again.");
+                    ProgressBar failedProgress = findViewById(R.id.download_progress);
+                    failedProgress.setIndeterminate(false);
+                    return;
+                }
                 Log.i("UpdateActivity", "UpdateService.UPDATE_GAME");
                 ((TextView)findViewById(R.id.installation_text)).setText("Installation...");
                 ProgressBar progressBar = (ProgressBar) UpdateActivity.this.findViewById(R.id.download_progress);
