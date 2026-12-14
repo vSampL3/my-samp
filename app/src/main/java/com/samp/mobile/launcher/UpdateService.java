@@ -23,6 +23,7 @@ import com.downloader.OnProgressListener;
 import com.downloader.PRDownloader;
 import com.downloader.PRDownloaderConfig;
 import com.downloader.Progress;
+import com.samp.mobile.BuildConfig;
 import com.joom.paranoid.Obfuscate;
 import com.samp.mobile.launcher.data.FilesData;
 import com.samp.mobile.launcher.util.Util;
@@ -137,7 +138,22 @@ public class UpdateService extends Service {
     void startUpdating()
     {
         setUpdateStatus(UpdateActivity.UpdateStatus.CheckUpdate);
-        Volley.newRequestQueue(getApplicationContext()).add(new StringRequest("https://samp-mobile.shop/client_config.json", new Response.Listener<String>() {
+        String updateConfigUrl = BuildConfig.SAMP_UPDATE_CONFIG_URL;
+        if (updateConfigUrl == null || updateConfigUrl.trim().isEmpty()) {
+            Log.e("UpdateService", "Project update manifest URL is not configured. Refusing to download third-party game files.");
+            mGameStatus = UpdateActivity.GameStatus.Unknown;
+            setUpdateStatus(UpdateActivity.UpdateStatus.Undefined);
+            sendGameStatus();
+            return;
+        }
+        if (!updateConfigUrl.startsWith("https://")) {
+            Log.e("UpdateService", "The project update manifest must use HTTPS.");
+            mGameStatus = UpdateActivity.GameStatus.Unknown;
+            setUpdateStatus(UpdateActivity.UpdateStatus.Undefined);
+            sendGameStatus();
+            return;
+        }
+        Volley.newRequestQueue(getApplicationContext()).add(new StringRequest(updateConfigUrl, new Response.Listener<String>() {
             @Override
             public void onResponse(String response) {
                 // Volley callbacks run on the main thread. Process the update list in background.
