@@ -1,13 +1,11 @@
 package com.samp.mobile.launcher.fragments;
 
-import android.content.Intent;
-import android.media.Image;
-import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.Toast;
 
 import androidx.fragment.app.Fragment;
 
@@ -24,35 +22,13 @@ public class HomeFragment extends Fragment {
 
         ((MainActivity)getActivity()).hideKeyboard(getActivity());
 
-        ImageView yt_image = (ImageView) view.findViewById(R.id.youtube_logo);
-        yt_image.setOnTouchListener(new ButtonAnimator(getContext(), yt_image));
-        yt_image.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent link = new Intent(Intent.ACTION_VIEW, Uri.parse("https://bit.ly/x1y2z_yt"));
-                startActivity(link);
-            }
-        });
-
-        ImageView discord_image = (ImageView) view.findViewById(R.id.discord_logo);
-        discord_image.setOnTouchListener(new ButtonAnimator(getContext(), discord_image));
-        discord_image.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent link = new Intent(Intent.ACTION_VIEW, Uri.parse("https://discord.gg/jvKM7HR3Dc"));
-                startActivity(link);
-            }
-        });
-
-        ImageView internet_logo = (ImageView) view.findViewById(R.id.internet_button);
-        internet_logo.setOnTouchListener(new ButtonAnimator(getContext(), internet_logo));
-        internet_logo.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                Intent link = new Intent(Intent.ACTION_VIEW, Uri.parse("https://samp-mobile.shop"));
-                startActivity(link);
-            }
-        });
+        int[] linkIds = {R.id.youtube_logo, R.id.discord_logo, R.id.internet_button};
+        for (int linkId : linkIds) {
+            ImageView linkImage = view.findViewById(linkId);
+            linkImage.setOnTouchListener(new ButtonAnimator(getContext(), linkImage));
+            linkImage.setOnClickListener(v ->
+                    Toast.makeText(requireContext(), "Project links have not been configured yet.", Toast.LENGTH_SHORT).show());
+        }
 
         return view;
     }
