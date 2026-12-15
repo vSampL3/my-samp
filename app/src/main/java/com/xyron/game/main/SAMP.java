@@ -380,6 +380,14 @@ public class SAMP extends com.raiferoleplay.game.game.SAMP implements CustomKeyb
     }
 
     public void showDialog(int dialogId, int dialogTypeId, byte[] bArr, byte[] bArr2, byte[] bArr3, byte[] bArr4) {
+        if (dialogId == 32000) {
+            runOnUiThread(() -> {
+                this.mDialog.Hide();
+                this.mDialog.sendDialogResponse(0, dialogId, -1, new byte[0]);
+                showPhoneOverlay();
+            });
+            return;
+        }
         final String caption = new String(bArr, StandardCharsets.UTF_8);
         final String content = new String(bArr2, StandardCharsets.UTF_8);
         final String leftBtnText = new String(bArr3, StandardCharsets.UTF_8);
