@@ -1,9 +1,14 @@
 package com.xyron.game.launcher;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
@@ -46,6 +51,8 @@ import java.util.Set;
 
 public class UpdateService extends Service {
     private static final String DEFAULT_DATA_VARIANT_ID = "lite";
+    private static final String DOWNLOAD_CHANNEL_ID = "samp_game_downloads";
+    private static final int DOWNLOAD_NOTIFICATION_ID = 7301;
 
     Messenger mMessenger;
     Messenger mActivityMessenger;
@@ -77,6 +84,7 @@ public class UpdateService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        createDownloadNotificationChannel();
         HandlerThread handlerThread = new HandlerThread("ServiceStartArguments", 10);
         handlerThread.start();
         PRDownloader.initialize(getApplicationContext(), PRDownloaderConfig.newBuilder().setDatabaseEnabled(true).setReadTimeout(30000).setConnectTimeout(30000).build());
@@ -85,8 +93,91 @@ public class UpdateService extends Service {
     }
 
     @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        return START_STICKY;
+    }
+
+    @Override
     public IBinder onBind(Intent intent) {
         return mMessenger.getBinder();
+    }
+
+    private void createDownloadNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    DOWNLOAD_CHANNEL_ID,
+                    "SA-MP game downloads",
+                    NotificationManager.IMPORTANCE_LOW
+            );
+            channel.setDescription("Progress of GTA San Andreas game data downloads");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+            }
+        }
+    }
+
+    private Notification.Builder newDownloadNotification(String title, String message) {
+        Intent openIntent = new Intent(this, SplashActivity.class);
+        openIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+                this, 7301, openIntent, pendingFlags
+        );
+
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, DOWNLOAD_CHANNEL_ID)
+                : new Notification.Builder(this);
+        return builder
+                .setSmallIcon(com.xyron.game.R.drawable.ic_baseline_notifications_24)
+                .setContentTitle(title)
+                .setContentText(message)
+                .setContentIntent(pendingIntent)
+                .setOnlyAlertOnce(true)
+                .setOngoing(true);
+    }
+
+    private void startDownloadForeground(String title, String message) {
+        Intent serviceIntent = new Intent(this, UpdateService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent);
+        } else {
+            startService(serviceIntent);
+        }
+        startForeground(DOWNLOAD_NOTIFICATION_ID,
+                newDownloadNotification(title, message).build());
+    }
+
+    private void updateDownloadNotification(String fileName, long current, long total,
+                                            long currentFile, long totalFiles) {
+        int percent = total > 0L
+                ? (int) Math.min(100L, (current * 100L) / total)
+                : 0;
+        String message = percent + "% • " + fileName + " • File "
+                + Math.min(totalFiles, currentFile + 1L) + "/" + totalFiles;
+        Notification notification = newDownloadNotification(
+                "Downloading GTA San Andreas data", message
+        ).setProgress(100, percent, total <= 0L).build();
+        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (manager != null) {
+            manager.notify(DOWNLOAD_NOTIFICATION_ID, notification);
+        }
+    }
+
+    private void finishDownloadNotification(boolean success, String message) {
+        stopForeground(false);
+        Notification.Builder builder = newDownloadNotification(
+                success ? "Game files ready" : "Game download paused",
+                message
+        ).setOngoing(false).setAutoCancel(true).setProgress(0, 0, false);
+        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (manager != null) {
+            manager.notify(DOWNLOAD_NOTIFICATION_ID, builder.build());
+        }
+        stopSelf();
     }
 
     class IncomingHandler extends Handler {
@@ -650,6 +741,7 @@ public class UpdateService extends Service {
             return;
         }
         Log.d("UpdateService", "updateGame done");
+        finishDownloadNotification(true, "All required game files were downloaded.");
         setUpdateStatus(UpdateActivity.UpdateStatus.Undefined);
         File file = new File(getExternalFilesDir(null) + "/download/update.apk");
         Message obtain = Message.obtain(mInHandler, 2);
@@ -709,6 +801,10 @@ public class UpdateService extends Service {
 
     public void startDataUpdating()
     {
+        startDownloadForeground(
+                "Downloading GTA San Andreas data",
+                "Preparing game files..."
+        );
         ArrayList<String> arrayList = new ArrayList<>(mUpdateFiles);
         ArrayList<String> arrayList1 = new ArrayList<>(mUpdateFilesName);
         ArrayList<Long> arrayList2 = new ArrayList<>(mUpdateFilesSize);
@@ -768,6 +864,13 @@ public class UpdateService extends Service {
                         obtain.getData().putString("filename", (String)arrayList1.get(intRef.element));
                         obtain.getData().putLong("totalfiles", arrayList.size());
                         obtain.getData().putLong("currentfile", intRef.element);
+                        updateDownloadNotification(
+                                arrayList1.get(intRef.element),
+                                longRef1.element + progress.currentBytes,
+                                mUpdateGameDataSize,
+                                intRef.element,
+                                arrayList.size()
+                        );
                         if (mActivityMessenger != null) {
                             try {
                                 mActivityMessenger.send(obtain);
@@ -814,6 +917,7 @@ public class UpdateService extends Service {
         if (!mUpdateFiles.isEmpty()) {
             Log.d("x1y2z", "download incomplete, pending files: " + mUpdateFiles.size());
             setUpdateStatus(UpdateActivity.UpdateStatus.SourceUnavailable);
+            finishDownloadNotification(false, "Some game files could not be downloaded. Reopen the launcher and retry.");
             return;
         }
         updateGame();
@@ -822,9 +926,11 @@ public class UpdateService extends Service {
     public void downloadGame()
     {
         Log.d("UpdateService", "downloadGame");
+        startDownloadForeground("Downloading launcher update", "Preparing update...");
         if (mUpdateGameURL == null || mUpdateGameURL.trim().isEmpty()) {
             mDownloadingStatus = false;
             setUpdateStatus(UpdateActivity.UpdateStatus.SourceUnavailable);
+            finishDownloadNotification(false, "The update download source is unavailable.");
             return;
         }
         mDownloadingStatus = true;
@@ -853,6 +959,8 @@ public class UpdateService extends Service {
                     obtain.getData().putString("filename", "update.apk");
                     obtain.getData().putLong("totalfiles", 1);
                     obtain.getData().putLong("currentfile", 1);
+                    updateDownloadNotification("update.apk", progress.currentBytes,
+                            progress.totalBytes, 0, 1);
                     if (mActivityMessenger != null) {
                         try {
                             mActivityMessenger.send(obtain);
@@ -879,6 +987,7 @@ public class UpdateService extends Service {
                 }
                 setUpdateStatus(UpdateActivity.UpdateStatus.Undefined);
                 mDownloadingStatus = false;
+                finishDownloadNotification(true, "The launcher update has finished downloading.");
                 Log.d("x1y2z", "completed");
             }
 
@@ -886,6 +995,7 @@ public class UpdateService extends Service {
             public void onError(Error error) {
                 mDownloadingStatus = false;
                 setUpdateStatus(UpdateActivity.UpdateStatus.SourceUnavailable);
+                finishDownloadNotification(false, "The launcher update failed to download.");
                 Log.d("x1y2z", "error downloadgame");
             }
         });
