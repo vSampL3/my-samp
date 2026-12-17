@@ -39,8 +39,18 @@ android {
     //    }
     //}
 
+    signingConfigs {
+        debugFixed {
+            storeFile file("debug-fixed.keystore")
+            storePassword "SampDebugFixed2026!Key"
+            keyAlias "samp-debug-fixed"
+            keyPassword "SampDebugFixed2026!Key"
+        }
+    }
+
     buildTypes {
         debug {
+            signingConfig signingConfigs.debugFixed
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             //signingConfig signingConfigs.release
