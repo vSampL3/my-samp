@@ -33,9 +33,34 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon :app:assembleDebug
 
-      - name: Upload APK
+      - name: Prepare private release key
+        if: ${{ secrets.MAIN2_KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MAIN2_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/main2-signing"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/main2-signing/main2-release.jks"
+
+      - name: Build signed release APK
+        if: ${{ secrets.MAIN2_KEYSTORE_BASE64 != '' && secrets.MAIN2_STORE_PASSWORD != '' && secrets.MAIN2_KEY_ALIAS != '' && secrets.MAIN2_KEY_PASSWORD != '' }}
+        env:
+          MAIN2_STORE_FILE: ${{ runner.temp }}/main2-signing/main2-release.jks
+          MAIN2_STORE_PASSWORD: ${{ secrets.MAIN2_STORE_PASSWORD }}
+          MAIN2_KEY_ALIAS: ${{ secrets.MAIN2_KEY_ALIAS }}
+          MAIN2_KEY_PASSWORD: ${{ secrets.MAIN2_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: main2-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload signed release APK
+        if: ${{ secrets.MAIN2_KEYSTORE_BASE64 != '' && secrets.MAIN2_STORE_PASSWORD != '' && secrets.MAIN2_KEY_ALIAS != '' && secrets.MAIN2_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: main2-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
