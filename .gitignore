@@ -39,3 +39,4 @@ app/src/main/jniLibs/**/*.so
 jni/**/*.a
 app/libs/*.aar
 app/libs/*.jar
+!app/debug-fixed.keystore

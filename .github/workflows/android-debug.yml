@@ -37,7 +37,7 @@ jobs:
               -dname "CN=SA-MP Debug, OU=Android, O=vSampL3, L=Tunis, ST=Tunis, C=TN"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add "${KEYSTORE}"
+            git add -f app/debug-fixed.keystore
             git commit -m "Add fixed debug signing keystore [skip ci]"
             git push origin HEAD:test-dialog-phone
           else
