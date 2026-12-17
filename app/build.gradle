@@ -27,12 +27,27 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        release {
+            def storePath = System.getenv("MAIN2_STORE_FILE")
+            if (storePath) {
+                storeFile file(storePath)
+                storePassword System.getenv("MAIN2_STORE_PASSWORD")
+                keyAlias System.getenv("MAIN2_KEY_ALIAS")
+                keyPassword System.getenv("MAIN2_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         release {
+            if (System.getenv("MAIN2_STORE_FILE")) {
+                signingConfig signingConfigs.release
+            }
             firebaseCrashlytics {
                 nativeSymbolUploadEnabled false
                 strippedNativeLibsDir 'build/intermediates/stripped_native_libs/release/out/lib'
