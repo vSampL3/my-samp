@@ -2,9 +2,8 @@
 buildscript {
     repositories {
         google()
-        maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
-        mavenCentral()
-        maven { url 'https://jitpack.io' }
+        jcenter()
+        maven { url 'https://jitpack.io' }  // Adicione esta linha
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:8.4.0'
@@ -19,12 +18,12 @@ buildscript {
 
 allprojects {
     repositories {
-        maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
         mavenCentral()
         maven { url 'https://jitpack.io' }
         //maven { url 'https://mint.splunk.com/gradle/'}
         maven { url "https://oss.sonatype.org/content/repositories/snapshots/" }
         google()
+        jcenter()
     }
 }
 
