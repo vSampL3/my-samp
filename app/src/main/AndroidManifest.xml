@@ -87,7 +87,8 @@
         <service
             android:name=".launcher.UpdateService"
             android:enabled="true"
-            android:exported="false"/>
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
 
         <service
             android:name=".launcher.util.FirebaseMessageReceiver"
